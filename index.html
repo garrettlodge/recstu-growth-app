@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <!-- Chosen Palette: Indigo & Slate -->
+    <!-- Application Structure Plan: The app is restructured into a two-view SPA: a "Dashboard" and an "Outreach" view, managed by a primary navigation sidebar. This architecture was chosen to separate high-level strategic tracking (the 'why') from the operational task of outreach (the 'how'). The user lands on the Dashboard to get an immediate visual summary of their progress towards the 60-day goals via KPI cards and charts. They can then navigate to the Outreach view, which contains the interactive list of sober living facilities and the email generation tool. This separation improves focus and aligns the UI with the user's distinct tasks: analysis and action. -->
+    <!-- Visualization & Content Choices: 
+        - Report Info: Revenue, Client, Partnership goals. Goal: Track progress. Viz: KPI Cards & Line Charts (Chart.js/Canvas). Interaction: Charts dynamically update when a facility's status changes to 'Partnership Secured'. Justification: KPI cards offer at-a-glance status, while line charts provide crucial context by visualizing current progress against the 60-day goal trajectory. This immediately answers "How am I doing?".
+        - Report Info: List of target sober living facilities. Goal: Organize and manage outreach. Presentation: Interactive List. Interaction: Users can select a facility to view details, update its status, and generate a customized outreach email. Justification: This task-oriented view streamlines the core workflow of contacting potential partners.
+        - Report Info: Custom outreach angles for each facility. Goal: Inform and personalize communication. Presentation: Text blocks and a dynamic email generator. Interaction: Clicking 'Generate Email' creates pre-populated, customized copy. Justification: This feature significantly reduces the friction of outreach, increasing the likelihood of user action and consistency in messaging.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Recstula Growth Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.comcom/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9;
+        }
+        .nav-item.active {
+            background-color: #4338ca;
+            color: white;
+        }
+        .facility-item.active {
+            background-color: #e0e7ff;
+            border-right: 4px solid #4f46e5;
+        }
+        .chart-container {
+            position: relative;
+            height: 250px;
+            width: 100%;
+        }
+        .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+        .status-not-contacted { background-color: #9ca3af; }
+        .status-contacted { background-color: #f59e0b; }
+        .status-follow-up { background-color: #3b82f6; }
+        .status-meeting-scheduled { background-color: #8b5cf6; }
+        .status-partnership-secured { background-color: #10b981; }
+    </style>
+</head>
+<body class="text-slate-800">
+
+    <div id="app" class="flex h-screen bg-slate-100">
+        <!-- Main Navigation Sidebar -->
+        <nav class="w-64 bg-slate-800 text-white flex flex-col">
+            <div class="p-4 border-b border-slate-700">
+                <h1 class="text-2xl font-bold text-white">Recstula</h1>
+                <p class="text-sm text-slate-400">Growth Dashboard</p>
+            </div>
+            <div class="p-4 space-y-2">
+                <button data-view="dashboard" class="nav-item w-full text-left flex items-center gap-3 px-4 py-2 rounded-md hover:bg-slate-700 transition-colors active">
+                    <i class="fas fa-chart-line w-5"></i>
+                    <span>Dashboard</span>
+                </button>
+                <button data-view="outreach" class="nav-item w-full text-left flex items-center gap-3 px-4 py-2 rounded-md hover:bg-slate-700 transition-colors">
+                    <i class="fas fa-bullseye w-5"></i>
+                    <span>Outreach Targets</span>
+                </button>
+            </div>
+            <div class="mt-auto p-4 border-t border-slate-700 text-xs text-slate-400">
+                <p>User ID: <span id="userId" class="font-mono"></span></p>
+            </div>
+        </nav>
+
+        <!-- Main Content Area -->
+        <main class="flex-grow overflow-y-auto">
+            <!-- Dashboard View -->
+            <div id="dashboard-view" class="p-6">
+                <h2 class="text-3xl font-bold text-slate-900">60-Day Growth Dashboard</h2>
+                <p class="mt-1 text-slate-500">Tracking progress towards your revenue and client goals.</p>
+                
+                <div class="mt-6 grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="bg-white p-5 rounded-lg shadow-sm">
+                        <p class="text-sm font-medium text-slate-500">Projected Revenue</p>
+                        <p id="kpi-revenue" class="text-3xl font-bold text-indigo-600 mt-1">$9,000</p>
+                        <p class="text-xs text-slate-400 mt-1">Goal: $15,000</p>
+                    </div>
+                    <div class="bg-white p-5 rounded-lg shadow-sm">
+                        <p class="text-sm font-medium text-slate-500">Projected New Clients</p>
+                        <p id="kpi-clients" class="text-3xl font-bold text-indigo-600 mt-1">0</p>
+                        <p class="text-xs text-slate-400 mt-1">Goal: 10</p>
+                    </div>
+                    <div class="bg-white p-5 rounded-lg shadow-sm">
+                        <p class="text-sm font-medium text-slate-500">Partnerships Secured</p>
+                        <p id="kpi-partnerships" class="text-3xl font-bold text-green-600 mt-1">0</p>
+                        <p class="text-xs text-slate-400 mt-1">Goal: 3+</p>
+                    </div>
+                </div>
+
+                <div class="mt-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="bg-white p-5 rounded-lg shadow-sm col-span-1 lg:col-span-3">
+                        <h3 class="font-semibold text-slate-900">Progress Over 60 Days</h3>
+                        <div class="mt-4 grid grid-cols-1 md:grid-cols-3 gap-6">
+                             <div class="chart-container"><canvas id="revenueChart"></canvas></div>
+                             <div class="chart-container"><canvas id="clientsChart"></canvas></div>
+                             <div class="chart-container"><canvas id="partnershipsChart"></canvas></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Outreach View -->
+            <div id="outreach-view" class="hidden h-full">
+                <div class="flex h-full">
+                    <aside class="w-1/3 max-w-sm bg-white border-r border-slate-200 flex flex-col">
+                        <div class="p-4 border-b border-slate-200">
+                           <h2 class="text-xl font-bold text-slate-900">Outreach Targets</h2>
+                           <p class="text-sm text-slate-500">Select a facility to view details.</p>
+                        </div>
+                        <div id="facility-list" class="flex-grow overflow-y-auto p-2 space-y-1">
+                            <div class="text-center p-8"><i class="fas fa-spinner fa-spin text-2xl text-slate-400"></i><p class="mt-2 text-slate-500">Loading...</p></div>
+                        </div>
+                    </aside>
+                    <div id="outreach-detail-view" class="flex-grow p-6 overflow-y-auto bg-slate-50">
+                        <div id="welcome-view" class="h-full flex flex-col items-center justify-center text-center">
+                            <i class="fas fa-hand-point-left text-5xl text-indigo-500"></i>
+                            <h2 class="mt-4 text-3xl font-bold">Select a Facility</h2>
+                            <p class="mt-2 text-lg text-slate-600">Choose a sober living from the left to generate a custom outreach email.</p>
+                        </div>
+                        <div id="detail-view" class="hidden">
+                            <div class="bg-white p-6 rounded-lg shadow-sm">
+                                <div class="flex justify-between items-start">
+                                    <div>
+                                        <h2 id="detail-name" class="text-3xl font-bold text-slate-900"></h2>
+                                        <p id="detail-location" class="text-md text-slate-500 mt-1"></p>
+                                    </div>
+                                    <div class="w-48">
+                                         <label for="status-select" class="block text-sm font-medium text-slate-700">Outreach Status</label>
+                                         <select id="status-select" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-slate-300 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm rounded-md">
+                                            <option value="not-contacted">Not Contacted</option>
+                                            <option value="contacted">Contacted</option>
+                                            <option value="follow-up">Follow-up</option>
+                                            <option value="meeting-scheduled">Meeting Scheduled</option>
+                                            <option value="partnership-secured">Partnership Secured</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="mt-4 border-t pt-4">
+                                    <h3 class="text-sm font-semibold text-slate-600 uppercase tracking-wider">Philosophy & Angle</h3>
+                                    <p id="detail-philosophy" class="mt-2 text-slate-700 italic"></p>
+                                     <p id="detail-angle" class="mt-2 text-slate-700 "></p>
+                                </div>
+                            </div>
+                            <div class="mt-4 bg-white p-6 rounded-lg shadow-sm">
+                                <div class="flex justify-between items-center">
+                                   <h3 class="text-xl font-bold">Custom Outreach Email</h3>
+                                   <button id="generate-email-btn" class="bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700 transition duration-150 ease-in-out flex items-center shadow-sm">
+                                       <i class="fas fa-wand-magic-sparkles mr-2"></i>Generate Email
+                                   </button>
+                                </div>
+                                <div id="email-output" class="hidden mt-4 p-4 border border-slate-200 rounded-lg bg-slate-50 relative">
+                                   <button id="copy-email-btn" class="absolute top-2 right-2 bg-slate-200 text-slate-700 px-3 py-1 text-xs font-semibold rounded hover:bg-slate-300">
+                                      <i class="fas fa-copy mr-1"></i> COPY
+                                   </button>
+                                   <div id="toast-notification" class="absolute top-2 right-2 bg-green-500 text-white px-3 py-1 text-xs font-semibold rounded hidden">
+                                      <i class="fas fa-check mr-1"></i> Copied!
+                                   </div>
+                                   <div id="email-subject" class="font-bold text-lg mb-2"></div>
+                                   <div id="email-body" class="whitespace-pre-wrap text-slate-800"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot, collection, getDocs, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : { apiKey: "YOUR_API_KEY", authDomain: "YOUR_AUTH_DOMAIN", projectId: "YOUR_PROJECT_ID" };
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'recstula-outreach-app';
+        
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        let currentUserId = null;
+        let facilitiesUnsubscribe = null;
+        let facilities = [];
+        let selectedFacilityId = null;
+        let charts = {};
+        
+        const campaignStartDate = new Date();
+        const GOALS = { revenue: 15000, clients: 10, partnerships: 3 };
+        const BASE = { revenue: 9000, clients: 0, partnerships: 0 };
+
+        const initialFacilities = [
+            { id: 'resolutions-living', name: 'Resolutions Living', location: 'Santa Monica', contact: 'info@resolutionsliving.com', philosophy: '"Passion, purpose, and meaning," "life worth living"', angle: 'Lead with how songwriting helps clients discover their purpose.', status: 'not-contacted' },
+            { id: 'haus-recovery', name: 'HAUS Recovery', location: 'Santa Monica', contact: 'Paul Kaufman (Founder)', philosophy: '"Embrace the fun in a life of recovery," "sports, recreation"', angle: 'Position as a new, creative recreational activity that builds community.', status: 'not-contacted' },
+            { id: 'the-nook-sober-living', name: 'The Nook Sober Living', location: 'Santa Monica', contact: '(888) 711-4278', philosophy: '"Transition or \'steppingstone\'," "peer support groups"', angle: 'Frame services as an ideal "steppingstone" activity for aftercare.', status: 'not-contacted' },
+            { id: 'cliffside-malibu', name: 'Cliffside Malibu', location: 'Malibu', contact: 'Kelly Stephenson (CEO)', philosophy: '"Holistic treatment," "healing your mind, body, and spirit"', angle: 'Ultra-premium pitch. Focus on privacy, discretion, and therapeutic depth.', status: 'not-contacted' },
+            { id: 'the-pointe-malibu', name: 'The Pointe Malibu', location: 'Malibu', contact: 'Bridget Rodriguez (Admissions)', philosophy: '"Social connections, community," "mind-body interventions"', angle: 'Highlight group workshops as a tool for building social connection.', status: 'not-contacted' },
+            { id: 'rise-in-malibu', name: 'Rise in Malibu', location: 'Malibu', contact: 'info@riseinmalibu.com', philosophy: '"Holistic wellness," "trauma-informed approach"', angle: 'Emphasize songwriting as a powerful modality for trauma processing.', status: 'not-contacted' },
+            { id: 'start-up-recovery', name: 'Start Up Recovery', location: 'Pacific Palisades', contact: 'Gregg Champion (Partner)', philosophy: '"Shifting Addiction to Passion," "reconnect with purpose"', angle: 'Perfectly aligned mission. Pitch "The Legacy Project" podcast service.', status: 'not-contacted' },
+            { id: 'carrara-treatment', name: 'Carrara Treatment', location: 'Pacific Palisades', contact: 'admissions@carraratreatment.com', philosophy: '"Pampering spa experiences," "integrative wellness"', angle: 'Position as a unique, creative form of "pampering" for the soul.', status: 'not-contacted' },
+            { id: 'epiphany-sober-living', name: 'Epiphany Sober Living', location: 'Beverly Hills', contact: 'info@epiphanysoberliving.com', philosophy: '"Upscale living space," "mentoring"', angle: 'Standard luxury pitch focusing on a unique, high-end activity.', status: 'not-contacted' },
+            { id: 'new-spirit-recovery', name: 'New Spirit Recovery', location: 'Pacific Palisades', contact: '(424) 317-9319', philosophy: '"Music therapy," "holistic & transformative care"', angle: 'Direct alignment. They already offer music therapy; position as an advanced, specialized version.', status: 'not-contacted' },
+        ];
+        
+        const DOM = {
+            navButtons: document.querySelectorAll('.nav-item'),
+            views: {
+                dashboard: document.getElementById('dashboard-view'),
+                outreach: document.getElementById('outreach-view'),
+            },
+            facilityList: document.getElementById('facility-list'),
+            welcomeView: document.getElementById('welcome-view'),
+            detailView: document.getElementById('detail-view'),
+            detailName: document.getElementById('detail-name'),
+            detailLocation: document.getElementById('detail-location'),
+            detailPhilosophy: document.getElementById('detail-philosophy'),
+            detailAngle: document.getElementById('detail-angle'),
+            statusSelect: document.getElementById('status-select'),
+            generateEmailBtn: document.getElementById('generate-email-btn'),
+            emailOutput: document.getElementById('email-output'),
+            emailSubject: document.getElementById('email-subject'),
+            emailBody: document.getElementById('email-body'),
+            copyEmailBtn: document.getElementById('copy-email-btn'),
+            toast: document.getElementById('toast-notification'),
+        };
+
+        const getCurrentDay = () => Math.max(1, Math.ceil((new Date() - campaignStartDate) / (1000 * 60 * 60 * 24)));
+
+        function createChart(ctx, label, goalData, progressData, goalValue, baseValue) {
+            return new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: Array.from({ length: 61 }, (_, i) => `Day ${i}`),
+                    datasets: [
+                        {
+                            label: 'Goal Path',
+                            data: goalData,
+                            borderColor: 'rgba(220, 220, 220, 1)',
+                            borderWidth: 2,
+                            pointRadius: 0,
+                            borderDash: [5, 5],
+                            fill: false,
+                        },
+                        {
+                            label: 'Current Projection',
+                            data: progressData,
+                            borderColor: 'rgba(79, 70, 229, 1)',
+                            backgroundColor: 'rgba(79, 70, 229, 0.1)',
+                            borderWidth: 3,
+                            pointRadius: 0,
+                            fill: true,
+                            tension: 0.1,
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        title: { display: true, text: label, align: 'start', font: { weight: '600' } }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            min: baseValue * 0.9,
+                            max: goalValue * 1.1,
+                            ticks: {
+                                callback: function(value, index, values) {
+                                    if (label.includes('Revenue')) return '$' + (value / 1000) + 'k';
+                                    return value;
+                                }
+                            }
+                        },
+                        x: { display: false }
+                    }
+                }
+            });
+        }
+        
+        function setupCharts() {
+            const days = Array.from({ length: 61 }, (_, i) => i);
+            
+            const createGoalData = (goal, base) => days.map(day => base + (goal - base) * (day / 60));
+            
+            charts.revenue = createChart(document.getElementById('revenueChart').getContext('2d'), 'Revenue', createGoalData(GOALS.revenue, BASE.revenue), [], GOALS.revenue, BASE.revenue);
+            charts.clients = createChart(document.getElementById('clientsChart').getContext('2d'), 'New Clients', createGoalData(GOALS.clients, BASE.clients), [], GOALS.clients, BASE.clients);
+            charts.partnerships = createChart(document.getElementById('partnershipsChart').getContext('2d'), 'Partnerships', createGoalData(GOALS.partnerships, BASE.partnerships), [], GOALS.partnerships, BASE.partnerships);
+        }
+
+        function updateDashboard() {
+            const partnerships = facilities.filter(f => f.status === 'partnership-secured').length;
+            const projectedClients = Math.round(partnerships * 3.5 * 10) / 10;
+            const projectedRevenue = Math.round(BASE.revenue + (projectedClients * 600));
+
+            document.getElementById('kpi-revenue').textContent = `$${projectedRevenue.toLocaleString()}`;
+            document.getElementById('kpi-clients').textContent = projectedClients;
+            document.getElementById('kpi-partnerships').textContent = partnerships;
+
+            const currentDay = getCurrentDay();
+            const createProgressData = (currentValue, baseValue) => {
+                const progress = Array(61).fill(null);
+                for (let i = 0; i <= currentDay; i++) {
+                    progress[i] = baseValue + (currentValue - baseValue) * (i / currentDay);
+                }
+                return progress;
+            };
+
+            charts.revenue.data.datasets[1].data = createProgressData(projectedRevenue, BASE.revenue);
+            charts.clients.data.datasets[1].data = createProgressData(projectedClients, BASE.clients);
+            charts.partnerships.data.datasets[1].data = createProgressData(partnerships, BASE.partnerships);
+
+            Object.values(charts).forEach(chart => chart.update());
+        }
+
+        function renderFacilityList() {
+            DOM.facilityList.innerHTML = '';
+            facilities.sort((a, b) => a.name.localeCompare(b.name)).forEach(facility => {
+                const item = document.createElement('div');
+                item.className = `facility-item p-3 cursor-pointer hover:bg-slate-100 flex justify-between items-center transition-colors ${facility.id === selectedFacilityId ? 'active' : ''}`;
+                item.dataset.id = facility.id;
+                
+                item.innerHTML = `
+                    <div>
+                        <span class="font-medium">${facility.name}</span>
+                        <span class="block text-xs text-slate-400">${facility.location}</span>
+                    </div>
+                    <div class="status-dot status-${facility.status}"></div>
+                `;
+                
+                item.addEventListener('click', () => handleFacilitySelect(facility.id));
+                DOM.facilityList.appendChild(item);
+            });
+        }
+
+        function renderFacilityDetail(facility) {
+             if (!facility) {
+                DOM.welcomeView.classList.remove('hidden');
+                DOM.detailView.classList.add('hidden');
+                return;
+            }
+            DOM.welcomeView.classList.add('hidden');
+            DOM.detailView.classList.remove('hidden');
+
+            DOM.detailName.textContent = facility.name;
+            DOM.detailLocation.textContent = facility.location;
+            DOM.detailPhilosophy.textContent = `"${facility.philosophy}"`;
+            DOM.detailAngle.textContent = `Angle: ${facility.angle}`;
+            DOM.statusSelect.value = facility.status;
+            DOM.emailOutput.classList.add('hidden');
+        }
+
+        async function updateFacilityStatus(id, newStatus) {
+            const docRef = doc(db, `artifacts/${appId}/public/data/facilities`, id);
+            await setDoc(docRef, { status: newStatus }, { merge: true });
+        }
+        
+        async function setupFirestoreListener() {
+            const collectionPath = `artifacts/${appId}/public/data/facilities`;
+            const facilitiesColl = collection(db, collectionPath);
+            
+            const snapshot = await getDocs(facilitiesColl);
+            if (snapshot.empty) {
+                const batch = writeBatch(db);
+                initialFacilities.forEach(facility => {
+                    const docRef = doc(db, collectionPath, facility.id);
+                    batch.set(docRef, facility);
+                });
+                await batch.commit();
+            }
+
+            if (facilitiesUnsubscribe) facilitiesUnsubscribe();
+            facilitiesUnsubscribe = onSnapshot(facilitiesColl, (querySnapshot) => {
+                const fetchedFacilities = [];
+                querySnapshot.forEach((doc) => fetchedFacilities.push({ id: doc.id, ...doc.data() }));
+                facilities = fetchedFacilities;
+                
+                updateDashboard();
+                renderFacilityList();
+                if (selectedFacilityId) handleFacilitySelect(selectedFacilityId, false);
+            });
+        }
+        
+        function handleFacilitySelect(id, renderDetails = true) {
+            selectedFacilityId = id;
+            if (renderDetails) {
+                 const facility = facilities.find(f => f.id === id);
+                 renderFacilityDetail(facility);
+            }
+            renderFacilityList();
+        }
+
+        function generateEmail(facility) {
+            const yourName = "YOUR NAME";
+            const studioName = "Recstula";
+            let subject = `A Creative Partnership with ${studioName}`;
+            let openingLine = `My name is ${yourName}, and I run Recstula, LA's first sober recording studio here in Santa Monica. I'm reaching out because I see a strong potential for partnership between our organizations.`;
+
+            const customizations = {
+                'resolutions-living': { subject: `Finding Purpose Through Music: A Partnership with Recstula`, openingLine: `I'm reaching out because I was inspired by Resolutions Living's focus on helping clients find their "passion, purpose, and meaning." At Recstula, LA's first sober recording studio, we share that mission and achieve it through the transformative power of music.` },
+                'haus-recovery': { subject: `A Fun, Creative Outlet for HAUS Recovery Residents`, openingLine: `I'm writing today to propose a unique new activity for your residents. I saw that HAUS Recovery emphasizes "embracing the fun in a life of recovery," and I believe our music creation experiences at Recstula, LA's first sober recording studio, would be a perfect fit.`},
+                'cliffside-malibu': { subject: `A Disceet, Therapeutic Music Experience for Cliffside Malibu Clients`, openingLine: `I am writing to you with an understanding of the discerning clientele you serve at Cliffside Malibu. My name is ${yourName}, and I run Recstula, a private, sober recording studio in Santa Monica designed to offer a discreet and profoundly therapeutic creative outlet for individuals in recovery.`},
+                'start-up-recovery': { subject: `Shifting Addiction to Passion Through Music`, openingLine: `I was incredibly impressed by Start Up Recovery's philosophy of "Shifting Addiction to Passion" and felt an immediate connection to your mission. At Recstula, LA's first sober recording studio, we help individuals do exactly that through the powerful medium of music.`},
+                'new-spirit-recovery': { subject: `An Advanced Music Therapy Offering for New Spirit Recovery`, openingLine: `I saw that New Spirit Recovery already values holistic care and offers music therapy, which is fantastic. I'm reaching out to propose a partnership that could serve as an advanced, specialized version of this offering for your residents.`},
+            };
+
+            if (customizations[facility.id]) {
+                subject = customizations[facility.id].subject;
+                openingLine = customizations[facility.id].openingLine;
+            }
+
+            const body = `Hi [Contact Name],
+
+${openingLine}
+
+We provide a safe, professional, and sober recording studio environment where individuals can explore their stories and find their voice through music—a process we call "Recovery Through Music." This creative outlet can be a powerful, therapeutic addition to your continuum of care.
+
+Would you be open to a brief 15-minute call next week to explore how Recstula can enhance the experience for your residents at ${facility.name}?
+
+Best regards,
+
+${yourName}
+Founder, Recstula.com
+[Your Phone Number]`;
+
+            return { subject, body };
+        }
+
+        function setupEventListeners() {
+            DOM.navButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    const view = button.dataset.view;
+                    Object.values(DOM.views).forEach(v => v.classList.add('hidden'));
+                    DOM.views[view].classList.remove('hidden');
+
+                    DOM.navButtons.forEach(btn => btn.classList.remove('active'));
+                    button.classList.add('active');
+                });
+            });
+
+            DOM.statusSelect.addEventListener('change', (e) => {
+                if (selectedFacilityId) updateFacilityStatus(selectedFacilityId, e.target.value);
+            });
+
+            DOM.generateEmailBtn.addEventListener('click', () => {
+                 const facility = facilities.find(f => f.id === selectedFacilityId);
+                 if (!facility) return;
+                 const { subject, body } = generateEmail(facility);
+                 DOM.emailSubject.textContent = `Subject: ${subject}`;
+                 DOM.emailBody.textContent = body;
+                 DOM.emailOutput.classList.remove('hidden');
+            });
+
+            DOM.copyEmailBtn.addEventListener('click', () => {
+                const fullEmailText = `${DOM.emailSubject.textContent}\n\n${DOM.emailBody.textContent}`;
+                navigator.clipboard.writeText(fullEmailText).then(() => {
+                    DOM.toast.classList.remove('hidden');
+                    setTimeout(() => DOM.toast.classList.add('hidden'), 2000);
+                });
+            });
+        }
+
+        async function initialize() {
+            document.getElementById('userId').textContent = 'Authenticating...';
+            setupCharts();
+            setupEventListeners();
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+            } catch (error) {
+                console.error("Authentication failed:", error);
+                document.getElementById('userId').textContent = 'Auth Failed';
+            }
+
+            onAuthStateChanged(auth, async (user) => {
+                if (user) {
+                    currentUserId = user.uid;
+                    document.getElementById('userId').textContent = currentUserId.substring(0, 12) + '...';
+                    await setupFirestoreListener();
+                }
+            });
+        }
+        
+        initialize();
+    </script>
+</body>
+</html>
