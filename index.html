@@ -175,7 +175,15 @@
         import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, doc, setDoc, onSnapshot, collection, getDocs, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : { apiKey: "YOUR_API_KEY", authDomain: "YOUR_AUTH_DOMAIN", projectId: "YOUR_PROJECT_ID" };
+        const firebaseConfig = {
+  apiKey: "AIzaSyBgiBesjguKsQkp4w5_4hZzs7ZObWEbgPE",
+  authDomain: "recstu-outreach-progress.firebaseapp.com",
+  projectId: "recstu-outreach-progress",
+  storageBucket: "recstu-outreach-progress.firebasestorage.app",
+  messagingSenderId: "617072588546",
+  appId: "1:617072588546:web:169c29d53d74e9c296341b",
+  measurementId: "G-9BPFTH8Y0S"
+};
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'recstula-outreach-app';
         
         const app = initializeApp(firebaseConfig);
